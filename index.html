@@ -74,7 +74,7 @@
 </style>
 </head>
 <body>
-<canvas id="scene" aria-label="极光下冰蓝色粒子圣诞树动画，三十秒循环播放"></canvas>
+<canvas id="scene" aria-label="极光下银白粒子圣诞树动画，二十秒循环播放"></canvas>
 <div class="vignette"></div>
 <div class="hint">轻触屏幕 · 撒一点星光</div>
 <audio id="bgm" src="music.mp3" loop preload="auto"></audio>
@@ -134,6 +134,7 @@
 
   var particles = [], stars = [], snow = [], decor = [], ridges = [];
   var bursts = [];
+  var meteors = [], fws = [], prevLt = -1, nextMeteorAt = 2.5;
 
   var CODE_LINES = [
     'def ember(t):',
@@ -190,7 +191,7 @@
         size: rand(1.6, 5.2),
         phase: Math.random() * Math.PI * 2,
         speed: rand(0.6, 2.6),
-        sprite: pick([SPR.white, SPR.white, SPR.ice, SPR.pale])
+        sprite: pick([SPR.white, SPR.white, SPR.white, SPR.ice, SPR.pale, SPR.gold, SPR.pink])
       });
     }
 
@@ -206,12 +207,12 @@
 
     // 飘雪
     snow = [];
-    for (var f = 0; f < 130; f++) {
+    for (var f = 0; f < 170; f++) {
       snow.push({
         x: Math.random() * W, y: Math.random() * H,
         vy: rand(10, 30), sway: rand(0.3, 1.1),
         ph: Math.random() * Math.PI * 2,
-        r: rand(0.8, 2.2), a: rand(0.25, 0.75)
+        r: rand(0.8, 3.0), a: rand(0.25, 0.75)
       });
     }
 
@@ -228,7 +229,7 @@
         h: rand(0.12, 0.95),
         ang: Math.random() * Math.PI * 2,
         rr: rand(0.55, 1.0),
-        r: rand(3, 6.5),
+        r: kinds[d] === 'flake' ? rand(4.5, 8) : rand(3, 6.5),
         birth: rand(7, 10.5),
         phase: Math.random() * Math.PI * 2
       });
@@ -306,7 +307,7 @@
     ctx.restore();
   }
 
-  function drawRibbon(grow, time, sceneAlpha) {
+  function drawRibbon(grow, time, sceneAlpha, rot) {
     // 白色螺旋光带，自下而上绕 TURNS 圈，缓慢相位流动
     var steps = 240;
     var hMax = grow;
@@ -318,7 +319,7 @@
     ctx.beginPath();
     for (var i = 0; i <= steps; i++) {
       var h = (i / steps) * hMax;
-      var ang = h * TURNS * Math.PI * 2 + time * 0.25;
+      var ang = h * TURNS * Math.PI * 2 + time * 0.25 + rot;
       var rad = MAX_R * (1 - h) * 1.02 + 1.5;
       var x = CX + Math.cos(ang) * rad;
       var y = BASE_Y - h * TREE_H;
@@ -333,7 +334,7 @@
     ctx.beginPath();
     for (var j = 0; j <= steps; j++) {
       var h2 = (j / steps) * hMax;
-      var ang2 = h2 * TURNS * Math.PI * 2 + time * 0.25;
+      var ang2 = h2 * TURNS * Math.PI * 2 + time * 0.25 + rot;
       var rad2 = MAX_R * (1 - h2) * 1.02 + 1.5;
       var x2 = CX + Math.cos(ang2) * rad2;
       var y2 = BASE_Y - h2 * TREE_H;
@@ -349,7 +350,7 @@
     ctx.globalCompositeOperation = 'lighter';
     for (var k = 0; k <= 40; k++) {
       var h3 = (k / 40) * hMax;
-      var ang3 = h3 * TURNS * Math.PI * 2 + time * 0.25;
+      var ang3 = h3 * TURNS * Math.PI * 2 + time * 0.25 + rot;
       var rad3 = MAX_R * (1 - h3) * 1.02 + 1.5;
       var tw = 0.5 + 0.5 * Math.sin(time * 2.4 + k * 1.3);
       glow(SPR.white, CX + Math.cos(ang3) * rad3, BASE_Y - h3 * TREE_H,
@@ -359,16 +360,30 @@
   }
 
   function drawStar(time, sceneAlpha) {
-    // 八角星：四长四短射线，脉动发光
-    var pulse = 0.86 + 0.14 * Math.cos(time * 1.4);
-    var L = Math.min(30, MAX_R * 0.24) * (0.92 + 0.16 * pulse);
+    // 八角星：四长四短射线，脉动发光 + 缓慢旋转的光芒射线
+    var pulse = 0.80 + 0.20 * Math.cos(time * 1.4);
+    var L = Math.min(30, MAX_R * 0.24) * (0.90 + 0.20 * pulse);
     var cx = CX, cy = TOP_Y - TREE_H * 0.02;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.translate(cx, cy);
-    glow(SPR.white, 0, 0, L * 4.4, 0.55 * sceneAlpha);
-    glow(SPR.ice, 0, 0, L * 7, 0.22 * sceneAlpha);
-    ctx.rotate(0);
+    glow(SPR.white, 0, 0, L * 5.2, 0.65 * sceneAlpha);
+    glow(SPR.ice, 0, 0, L * 8, 0.28 * sceneAlpha);
+    // 四道旋转光芒
+    ctx.save();
+    ctx.rotate(time * 0.3);
+    ctx.strokeStyle = 'rgba(255,255,255,' + (0.35 * sceneAlpha).toFixed(3) + ')';
+    ctx.lineWidth = Math.max(1.5, L * 0.06);
+    ctx.shadowColor = 'rgba(200,225,255,0.9)';
+    ctx.shadowBlur = 14;
+    for (var k = 0; k < 4; k++) {
+      var ra = (k / 4) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(ra) * L * 0.9, Math.sin(ra) * L * 0.9);
+      ctx.lineTo(Math.cos(ra) * L * 2.6, Math.sin(ra) * L * 2.6);
+      ctx.stroke();
+    }
+    ctx.restore();
     ctx.beginPath();
     for (var i = 0; i < 16; i++) {
       var ang = (i / 16) * Math.PI * 2 - Math.PI / 2;
@@ -383,7 +398,7 @@
     grad.addColorStop(1, 'rgba(180,210,255,' + (0.25 * sceneAlpha).toFixed(3) + ')');
     ctx.fillStyle = grad;
     ctx.shadowColor = 'rgba(200,225,255,0.9)';
-    ctx.shadowBlur = 22;
+    ctx.shadowBlur = 26;
     ctx.fill();
     ctx.restore();
   }
@@ -444,7 +459,7 @@
     ctx.restore();
   }
 
-  function drawText(alpha) {
+  function drawText(alpha, time) {
     if (alpha <= 0.01) return;
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -452,9 +467,15 @@
     ctx.font = '600 ' + fs + 'px "Caveat Hand", cursive';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.shadowColor = 'rgba(200,230,255,0.85)';
-    ctx.shadowBlur = 16;
-    ctx.fillStyle = 'rgba(255,255,255,0.96)';
+    // 鎏金闪：金色高光沿文字缓慢移动
+    var gx = CX - TEXT_W / 2 + (0.5 + 0.5 * Math.sin(time * 0.7)) * TEXT_W;
+    var grad = ctx.createLinearGradient(CX - TEXT_W / 2, 0, CX + TEXT_W / 2, 0);
+    grad.addColorStop(0, 'rgba(255,255,255,0.96)');
+    grad.addColorStop(Math.max(0.05, Math.min(0.95, (gx - (CX - TEXT_W / 2)) / TEXT_W)), 'rgba(255,233,168,0.98)');
+    grad.addColorStop(1, 'rgba(255,255,255,0.96)');
+    ctx.shadowColor = 'rgba(220,230,255,0.9)';
+    ctx.shadowBlur = 14 + 6 * Math.sin(time * 1.5);
+    ctx.fillStyle = grad;
     ctx.fillText('Merry Christmas', CX, TEXT_Y);
     ctx.restore();
   }
@@ -462,6 +483,7 @@
   function frame(now) {
     var time = now / 1000;
     var lt = reduceMotion ? 11 : time % LOOP;
+    var ROT = reduceMotion ? 0 : time * 0.12; // 树体缓慢旋转
 
     // 生长进度：0-2s 到 0.28，2-5s 到 0.62，5-7s 到 1
     var grow;
@@ -517,8 +539,23 @@
       ctx.fill();
     }
 
+    // 树底地面辉光
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    var gg = ctx.createRadialGradient(CX, BASE_Y + 4, 0, CX, BASE_Y + 4, MAX_R * 1.5);
+    gg.addColorStop(0, 'rgba(150,200,255,' + (0.14 + 0.05 * Math.sin(time * 1.1)).toFixed(3) + ')');
+    gg.addColorStop(1, 'rgba(150,200,255,0)');
+    ctx.fillStyle = gg;
+    ctx.save();
+    ctx.translate(CX, BASE_Y + 4);
+    ctx.scale(1, 0.28);
+    ctx.translate(-CX, -(BASE_Y + 4));
+    ctx.fillRect(CX - MAX_R * 1.5, BASE_Y + 4 - MAX_R * 1.5, MAX_R * 3, MAX_R * 3);
+    ctx.restore();
+    ctx.restore();
+
     // 螺旋光带
-    drawRibbon(grow, time, sceneAlpha);
+    drawRibbon(grow, time, sceneAlpha, ROT);
 
     // 粒子锥
     ctx.save();
@@ -527,7 +564,7 @@
       var pt = particles[i];
       if (pt.h > grow) continue;
       var rad = MAX_R * (1 - pt.h) * pt.rr + 1;
-      var px = CX + Math.cos(pt.ang) * rad;
+      var px = CX + Math.cos(pt.ang + ROT) * rad;
       var py = BASE_Y - pt.h * TREE_H;
       var tw = 0.35 + 0.65 * Math.abs(Math.sin(time * pt.speed + pt.phase));
       glow(pt.sprite, px, py, pt.size * (1 + tw * 0.9), tw * 0.85 * sceneAlpha);
@@ -541,13 +578,75 @@
       var da = reduceMotion ? 1 : clamp01((lt - dc.birth) / 1.2);
       if (da <= 0) continue;
       var drad = MAX_R * (1 - dc.h) * dc.rr + 1;
-      var dx = CX + Math.cos(dc.ang) * drad;
+      var dx = CX + Math.cos(dc.ang + ROT) * drad;
       var dy = BASE_Y - dc.h * TREE_H;
       drawBaubleShape(dc.kind, dx, dy, dc.r, time, dc.phase, da * sceneAlpha);
     }
 
     // 树顶八角星（从一开始就在螺旋顶端）
     drawStar(time, sceneAlpha);
+
+    // 流星：每隔几秒划过一道
+    if (!reduceMotion && time >= nextMeteorAt) {
+      nextMeteorAt = time + rand(3.5, 6.5);
+      var mFromLeft = Math.random() < 0.5;
+      meteors.push({
+        x: mFromLeft ? rand(-40, W * 0.3) : rand(W * 0.7, W + 40),
+        y: rand(H * 0.04, H * 0.3),
+        vx: (mFromLeft ? 1 : -1) * rand(420, 620),
+        vy: rand(150, 240),
+        life: 1, decay: 0.018
+      });
+    }
+    // 烟花：定格阶段（约 12 / 15 / 18 秒）在树两侧天空绽放
+    if (!reduceMotion) {
+      var marks = [12, 15, 18];
+      for (var mk = 0; mk < marks.length; mk++) {
+        if (prevLt < marks[mk] && lt >= marks[mk]) {
+          var fx = Math.random() < 0.5 ? rand(W * 0.06, W * 0.3) : rand(W * 0.7, W * 0.94);
+          var fy = rand(H * 0.12, H * 0.38);
+          var cols = [SPR.gold, SPR.pink, SPR.white, SPR.ice];
+          var cs = pick(cols);
+          for (var fp = 0; fp < 90; fp++) {
+            var fa = Math.random() * Math.PI * 2, fs2 = rand(0.4, 3.4);
+            fws.push({
+              x: fx, y: fy,
+              vx: Math.cos(fa) * fs2, vy: Math.sin(fa) * fs2 - 0.4,
+              life: 1, decay: rand(0.008, 0.02),
+              sprite: Math.random() < 0.6 ? cs : pick(cols),
+              size: rand(4, 11)
+            });
+          }
+        }
+      }
+      prevLt = lt;
+      if (lt < 1) prevLt = -1; // 新一轮复位
+    }
+
+    // 流星与烟花粒子
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (var m = meteors.length - 1; m >= 0; m--) {
+      var mt = meteors[m];
+      mt.x += mt.vx * 0.016; mt.y += mt.vy * 0.016; mt.life -= mt.decay;
+      if (mt.life <= 0 || mt.x < -80 || mt.x > W + 80) { meteors.splice(m, 1); continue; }
+      ctx.strokeStyle = 'rgba(255,255,255,' + (mt.life * 0.8 * sceneAlpha).toFixed(3) + ')';
+      ctx.lineWidth = 2;
+      ctx.shadowColor = 'rgba(190,220,255,0.9)';
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.moveTo(mt.x, mt.y);
+      ctx.lineTo(mt.x - mt.vx * 0.14, mt.y - mt.vy * 0.14);
+      ctx.stroke();
+      glow(SPR.white, mt.x, mt.y, 26, mt.life * sceneAlpha);
+    }
+    for (var fw = fws.length - 1; fw >= 0; fw--) {
+      var fwp = fws[fw];
+      fwp.x += fwp.vx; fwp.y += fwp.vy; fwp.vy += 0.02; fwp.life -= fwp.decay;
+      if (fwp.life <= 0) { fws.splice(fw, 1); continue; }
+      glow(fwp.sprite, fwp.x, fwp.y, fwp.size * fwp.life, fwp.life * 0.9 * sceneAlpha);
+    }
+    ctx.restore();
 
     // 飘雪
     ctx.save();
@@ -565,7 +664,7 @@
 
     // Merry Christmas（8-11 秒淡入）
     var ta = reduceMotion ? 1 : clamp01((lt - 8) / 3);
-    drawText(ta * sceneAlpha);
+    drawText(ta * sceneAlpha, time);
 
     // 点按星光
     ctx.save();
@@ -607,14 +706,14 @@
     tryPlay();
     var rect = canvas.getBoundingClientRect();
     var x = e.clientX - rect.left, y = e.clientY - rect.top;
-    for (var i = 0; i < 16; i++) {
-      var a = Math.random() * Math.PI * 2, sp = rand(0.5, 2.4);
+    for (var i = 0; i < 26; i++) {
+      var a = Math.random() * Math.PI * 2, sp = rand(0.5, 3.0);
       bursts.push({
         x: x, y: y,
         vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 0.6,
-        life: 1, decay: rand(0.012, 0.03),
+        life: 1, decay: rand(0.008, 0.02),
         sprite: pick([SPR.white, SPR.ice, SPR.gold, SPR.pale]),
-        size: rand(5, 12)
+        size: rand(6, 16)
       });
     }
   });
